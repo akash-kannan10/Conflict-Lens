@@ -1,0 +1,2 @@
+[tool.vercel]
+entrypoint = "conflictlens.api.index:app"
