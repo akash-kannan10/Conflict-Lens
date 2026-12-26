@@ -34,7 +34,33 @@ def generate_audit_recommendations(
 ) -> List[AuditRecommendation]:
     """Generate rule-based safety-audit checks from candidate conflict patterns."""
     if not events:
-        return []
+        return [
+            AuditRecommendation(
+                rule_id="DATA-NONE-01",
+                category="No-Event Verification",
+                priority="Routine Check",
+                trigger_summary="No conflict candidates met the configured screening criteria in this session.",
+                supporting_event_count=0,
+                audit_checks=[
+                    "Verify that the conflict zone covers the actual intersection area of interest.",
+                    "Review the uploaded recording for stable camera position, glare, occlusion, and adequate resolution.",
+                    "Repeat analysis across peak and off-peak periods before concluding that no conflicts occurred.",
+                    "Treat zero candidates as a screening result, not evidence that the intersection is safe.",
+                ],
+            ),
+            AuditRecommendation(
+                rule_id="MON-01",
+                category="Monitoring & Data Quality",
+                priority="Routine Check",
+                trigger_summary=f"The session recorded {zone_passages} detected zone passage(s).",
+                supporting_event_count=zone_passages,
+                audit_checks=[
+                    "Confirm the PET threshold and confidence threshold match the site-specific review requirements.",
+                    "Inspect the annotated video for missed road users, false detections, and tracking ID switches.",
+                    "Maintain a written human-verification record for every engineering recommendation.",
+                ],
+            ),
+        ]
 
     recommendations: List[AuditRecommendation] = []
 

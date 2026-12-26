@@ -428,15 +428,96 @@ function App() {
           description="Run an analysis or select a saved session first."
         />
       );
-    if (activeEvents.length === 0)
+    if (activeEvents.length === 0) {
+      const stats = activeSession.stats || {};
+      const uniqueByClass = stats.unique_by_class || {};
+      const trackClasses = activeDetail?.track_classes || {};
       return (
-        <EmptyState
-          title="No conflict candidates detected"
-          description="The selected session contains no conflict candidates for the configured zone and PET threshold."
-        />
+        <div className="space-y-4">
+          <Banner kind="info">
+            No conflict candidates met the configured PET and confidence criteria.
+            This is a screening result, not evidence that the intersection is
+            safe.
+          </Banner>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <KpiCard
+              label="Unique Tracks"
+              value={stats.unique_road_users || Object.keys(trackClasses).length || 0}
+              subtext="Detected persistent road users"
+              tone="blue"
+            />
+            <KpiCard
+              label="Zone Passages"
+              value={stats.zone_passages || 0}
+              subtext="Tracked entries through the zone"
+              tone="green"
+            />
+            <KpiCard
+              label="Processed Frames"
+              value={stats.processed_frames || 0}
+              subtext="Frames analysed by the worker"
+              tone="amber"
+            />
+            <KpiCard
+              label="Conflict Candidates"
+              value={stats.conflict_candidates || 0}
+              subtext="Human verification required"
+              tone="red"
+            />
+          </div>
+          <div className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+            <h2 className="font-semibold">Detected road-user classes</h2>
+            {Object.keys(uniqueByClass).length > 0 ? (
+              <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {Object.entries(uniqueByClass).map(([name, count]) => (
+                  <div
+                    key={name}
+                    className="rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-sm"
+                  >
+                    <span className="text-slate-400">{name}</span>
+                    <span className="float-right font-semibold text-slate-100">
+                      {String(count)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-slate-400">
+                No persistent object classes were recorded.
+              </p>
+            )}
+          </div>
+          {activeDetail?.annotated_video_path && (
+            <div className="rounded-xl border border-navy-600 bg-navy-800 p-4">
+              <h2 className="mb-3 font-semibold">Annotated detection video</h2>
+              <video
+                controls
+                preload="metadata"
+                className="w-full max-h-[520px] rounded-lg bg-black"
+                src={api.annotatedVideoUrl(activeSession.session_id)}
+              >
+                Your browser does not support embedded video playback.
+              </video>
+            </div>
+          )}
+        </div>
       );
+    }
     return (
       <div className="space-y-4">
+        {activeDetail?.annotated_video_path && (
+          <div className="rounded-xl border border-navy-600 bg-navy-800 p-4">
+            <h2 className="mb-3 font-semibold">Annotated detection video</h2>
+            <video
+              controls
+              preload="metadata"
+              className="w-full max-h-[520px] rounded-lg bg-black"
+              src={api.annotatedVideoUrl(activeSession.session_id)}
+            >
+              Your browser does not support embedded video playback.
+            </video>
+          </div>
+        )}
         <div className="overflow-x-auto rounded-xl border border-navy-600 bg-navy-800">
           <table className="w-full text-left text-xs">
             <thead className="bg-navy-900 text-slate-400">
@@ -741,14 +822,17 @@ function App() {
           </button>
         </div>
         {activeDetail?.annotated_video_path && (
-          <a
-            href={api.annotatedVideoUrl(activeSession.session_id)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-block rounded-lg border border-navy-600 px-4 py-2 text-sky-300"
-          >
-            Open annotated video
-          </a>
+          <div className="rounded-xl border border-navy-600 bg-navy-800 p-4">
+            <h2 className="mb-3 font-semibold">Annotated detection video</h2>
+            <video
+              controls
+              preload="metadata"
+              className="w-full max-h-[520px] rounded-lg bg-black"
+              src={api.annotatedVideoUrl(activeSession.session_id)}
+            >
+              Your browser does not support embedded video playback.
+            </video>
+          </div>
         )}
       </div>
     );
@@ -779,23 +863,121 @@ function App() {
       break;
     case "about":
       content = (
-        <div className="max-w-3xl space-y-4">
+        <div className="space-y-4 max-w-5xl">
           <Banner kind="warn">
-            ConflictLens is a road-safety screening tool. Every output requires
-            qualified human verification.
+            ConflictLens is a road-safety screening tool. Every candidate, metric,
+            heatmap, and recommendation requires qualified human and engineering
+            verification.
           </Banner>
-          <div className="rounded-xl border border-navy-600 bg-navy-800 p-5 text-sm leading-relaxed text-slate-300">
-            <p>
-              <strong className="text-slate-100">ConflictLens</strong> converts
-              fixed-camera intersection footage into structured near-miss
-              candidates using detection, tracking, conflict-zone occupancy,
-              approximate PET, exposure normalization, and audit prompts.
-            </p>
-            <p className="mt-3">
-              It does not estimate physical speeds, collision probability, or
-              crash causation.
-            </p>
+          <div className="grid lg:grid-cols-2 gap-4">
+            <section className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+              <h2 className="text-lg font-semibold">Project Context</h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                ConflictLens converts fixed-camera intersection recordings into
+                structured near-miss screening evidence for the Indian mixed-traffic
+                environment. It helps engineers identify locations and interactions
+                that deserve formal on-site review.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                It does not claim that a candidate caused a crash or predict future
+                collisions. It identifies situations where objects occupy or approach
+                the same conflict zone closely in time.
+              </p>
+            </section>
+            <section className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+              <h2 className="text-lg font-semibold">Detection and Tracking</h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                Ultralytics YOLO nano detection identifies supported COCO road-user
+                classes. ByteTrack assigns persistent track IDs across frames. The
+                system uses each object's bottom-centre point as its spatial reference.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                Pedestrians, bicycles, motorcycles, cars, buses, trucks, and selected
+                animals may be detected. Auto-rickshaws, e-rickshaws, tractors, and
+                handcarts may be missing or misclassified.
+              </p>
+            </section>
+            <section className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+              <h2 className="text-lg font-semibold">Conflict-Zone Methodology</h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                The rectangular conflict zone is compared with each tracked object's
+                reference point. Entry and exit times are calculated using the original
+                source FPS.
+              </p>
+              <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-300">
+                <li>Overlapping zone intervals are simultaneous occupancy.</li>
+                <li>
+                  For non-overlapping intervals, PET is the later entry minus the
+                  earlier exit.
+                </li>
+                <li>Duplicate events for the same track pair and zone are suppressed.</li>
+              </ul>
+            </section>
+            <section className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+              <h2 className="text-lg font-semibold">Exposure and Recommendations</h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                Candidates per 1,000 zone passages normalise candidate counts against
+                observed exposure. This is not a crash-risk probability and must not be
+                compared across incompatible sites.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                Recommendations are deterministic audit prompts, not engineering designs
+                or legal safety certifications.
+              </p>
+            </section>
           </div>
+          <section className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+            <h2 className="text-lg font-semibold">Scientific and Operational Limitations</h2>
+            <div className="mt-3 grid md:grid-cols-2 gap-3 text-sm text-slate-300">
+              <div className="rounded-lg border border-navy-600 p-3">
+                <strong className="text-slate-100">No physical calibration:</strong> The
+                platform does not derive speed, acceleration, stopping distance, or
+                collision probability from uncalibrated 2D coordinates.
+              </div>
+              <div className="rounded-lg border border-navy-600 p-3">
+                <strong className="text-slate-100">Stationary camera required:</strong>
+                Moving or poorly mounted cameras can invalidate zones and trajectories.
+              </div>
+              <div className="rounded-lg border border-navy-600 p-3">
+                <strong className="text-slate-100">PET threshold caveat:</strong> The
+                default is not a universal crash-risk boundary.
+              </div>
+              <div className="rounded-lg border border-navy-600 p-3">
+                <strong className="text-slate-100">Environmental effects:</strong> Glare,
+                rain, low light, occlusion, and frame skipping can reduce detection
+                quality.
+              </div>
+              <div className="rounded-lg border border-navy-600 p-3">
+                <strong className="text-slate-100">No causality:</strong> Before-and-after
+                differences do not independently prove that a change caused an effect.
+              </div>
+              <div className="rounded-lg border border-navy-600 p-3">
+                <strong className="text-slate-100">Human verification required:</strong>
+                Review every candidate using the annotated video and event clips.
+              </div>
+            </div>
+          </section>
+          <section className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+            <h2 className="text-lg font-semibold">Privacy and Data Handling</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-300">
+              <li>
+                Processing is performed by the connected persistent worker rather than the
+                serverless interface.
+              </li>
+              <li>
+                No facial recognition, licence-plate recognition, or individual
+                identification is performed.
+              </li>
+              <li>
+                Sessions and generated files are stored by the worker and can be deleted
+                through session management.
+              </li>
+              <li>
+                Uploaded footage should be handled according to applicable privacy and
+                retention policies.
+              </li>
+            </ul>
+          </section>
         </div>
       );
       break;
