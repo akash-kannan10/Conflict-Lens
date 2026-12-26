@@ -96,7 +96,7 @@ def generate_audit_recommendations(
     moto_vehicle = [
         e
         for e in events
-        if any(str(e.get(key, "")).lower() in {"motorcycle", "bike"} for key in ("class_first", "class_second"))
+        if ("motorcycle" in (str(e.get("class_first", "")).lower(), str(e.get("class_second", "")).lower()))
         and not e.get("involves_pedestrian")
     ]
     if moto_vehicle:
@@ -125,7 +125,7 @@ def generate_audit_recommendations(
     bicycle_events = [
         e
         for e in events
-        if any(str(e.get(key, "")).lower() in {"bicycle", "cycle"} for key in ("class_first", "class_second"))
+        if ("bicycle" in (str(e.get("class_first", "")).lower(), str(e.get("class_second", "")).lower()))
     ]
     if bicycle_events:
         recommendations.append(
@@ -212,8 +212,8 @@ def generate_audit_recommendations(
     heavy_events = [
         e
         for e in events
-        if str(e.get("class_first", "")).lower() in {"bus", "truck", "lorry", "tempo"}
-        or str(e.get("class_second", "")).lower() in {"bus", "truck", "lorry", "tempo"}
+        if str(e.get("class_first", "")).lower() in {"bus", "truck"}
+        or str(e.get("class_second", "")).lower() in {"bus", "truck"}
     ]
     if heavy_events:
         recommendations.append(
@@ -222,7 +222,7 @@ def generate_audit_recommendations(
                 category="Heavy Vehicle Blind-Spot & Turning Audit",
                 priority="High Review Priority" if any(e.get("involves_pedestrian") or e.get("involves_two_wheeler") for e in heavy_events) else "Moderate Review Priority",
                 trigger_summary=(
-                    f"{len(heavy_events)} candidate(s) involved buses, lorries, or tempos interacting inside the zone."
+                    f"{len(heavy_events)} candidate(s) involved buses or trucks interacting inside the zone."
                 ),
                 supporting_event_count=len(heavy_events),
                 audit_checks=[

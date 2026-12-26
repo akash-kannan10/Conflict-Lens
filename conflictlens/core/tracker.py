@@ -227,26 +227,11 @@ class ByteTrackRunner:
             cls_name = allowed_classes.get(int(cls_id))
             if cls_name is None:
                 continue
-
-            canonical_name = str(cls_name).lower().replace("-", "_").replace(" ", "_")
-            if canonical_name == "pedestrian":
-                canonical_name = "person"
-            elif canonical_name in {"autorickshaw", "auto"}:
-                canonical_name = "auto_rickshaw"
-            elif canonical_name == "bicycle":
-                canonical_name = "cycle"
-            elif canonical_name == "motorcycle":
-                canonical_name = "bike"
-            elif canonical_name == "truck":
-                canonical_name = "lorry"
-            elif canonical_name in {"car", "bus", "lorry"} and float(conf) < 0.42:
-                canonical_name = "vehicle"
-
             records.append(
                 DetectionRecord(
                     track_id=int(track_id),
                     class_id=int(cls_id),
-                    class_name=canonical_name,
+                    class_name=cls_name,
                     confidence=float(conf),
                     bbox=(float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3])),
                     frame_idx=int(frame_idx),

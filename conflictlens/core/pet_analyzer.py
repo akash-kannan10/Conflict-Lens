@@ -26,23 +26,29 @@ from core.conflict_zone import OccupancyInterval
 _CLASS_PRIORITY: Dict[str, int] = {
     "person": 0,
     "bicycle": 1,
+    "bike": 1,
     "cycle": 1,
     "motorcycle": 2,
-    "bike": 2,
+    "vehicle": 3,
+    "lorry": 3,
+    "auto_rickshaw": 3,
     "car": 4,
-    "vehicle": 4,
-    "auto_rickshaw": 4,
-    "tempo": 5,
     "bus": 5,
     "truck": 6,
-    "lorry": 6,
 }
 
 
 def display_class(class_name: str) -> str:
     """Return user-facing display label for a supported class name."""
     c = class_name.lower()
-    return CLASS_DISPLAY_NAMES.get(c, c.title())
+    mixed_aliases = {
+        "bike": "Bike / Motorcycle",
+        "cycle": "Cycle",
+        "vehicle": "Vehicle",
+        "lorry": "Lorry",
+        "auto_rickshaw": "Auto-Rickshaw",
+    }
+    return mixed_aliases.get(c, CLASS_DISPLAY_NAMES.get(c, c.title()))
 
 
 def classify_road_user_pair(class_a: str, class_b: str) -> str:
@@ -62,10 +68,10 @@ def classify_road_user_pair(class_a: str, class_b: str) -> str:
 
     first, second = (a, b) if _priority(a) <= _priority(b) else (b, a)
 
+    if "bike" in (first, second) and "car" in (first, second):
+        return "Bike / Motorcycle–Car"
     if first in BICYCLE_CLASSES and second in MOTOR_VEHICLE_CLASSES:
-        if first == "cycle":
-            return f"{display_class(first)}–{display_class(second)}"
-        return "Bicycle–Motorcycle" if second == "motorcycle" else "Bicycle–Vehicle"
+        return "Bicycle–Vehicle" if second != "motorcycle" else "Bicycle–Motorcycle"
     if first in ANIMAL_CLASSES and second in (MOTOR_VEHICLE_CLASSES | BICYCLE_CLASSES):
         return "Animal–Vehicle"
     return f"{display_class(first)}–{display_class(second)}"

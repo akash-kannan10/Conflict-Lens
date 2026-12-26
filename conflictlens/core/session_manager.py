@@ -338,7 +338,6 @@ class SessionManager:
             candidate_paths: List[Optional[str]] = [
                 session.get("annotated_video_path"),
                 session.get("preview_frame_path"),
-                (session.get("video_metadata") or {}).get("path"),
             ]
             candidate_paths.extend((session.get("export_paths") or {}).values())
             candidate_paths.extend(ev.get("clip_path") for ev in events)
