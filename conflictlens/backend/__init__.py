@@ -1,0 +1,1 @@
+"""ConflictLens FastAPI backend package."""

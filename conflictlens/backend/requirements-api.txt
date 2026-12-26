@@ -1,0 +1,7 @@
+# Lightweight dependencies for Vercel Python Functions (api/index.py)
+# Heavy CV/ML packages (ultralytics, torch, opencv-python, matplotlib, reportlab)
+# must run on a persistent Python worker host using the root requirements.txt.
+fastapi>=0.115.0
+pydantic>=2.9.0
+python-multipart>=0.0.10
+numpy>=1.26.0,<2.3.0

@@ -38,13 +38,14 @@ ConflictLens detects and tracks supported road users in stationary camera footag
 conflictlens/
 ├── app.py                     # Main Streamlit entrypoint & sidebar navigation
 ├── config.py                  # Constants, COCO classes, thresholds, disclaimers
-├── requirements.txt           # Dependencies
+├── requirements.txt           # Lightweight Vercel API dependencies
+├── requirements-local.txt     # Streamlit, YOLO, OpenCV, worker dependencies
 ├── README.md                  # This documentation
 ├── LICENSE_NOTICES.md         # Third-party software, model & dataset notices
 ├── .gitignore
 ├── core/
 │   ├── conflict_zone.py       # ConflictZone geometry, overlay & occupancy tracker
-│   ├── detector.py            # Ultralytics YOLO nano loader (yolo26n -> yolo11n -> yolov8n)
+│   ├── detector.py            # Ultralytics YOLO nano loader (yolo26n -> yolo11n)
 │   ├── tracker.py             # ByteTrack integration, TrackStore & frame drawing
 │   ├── video_processor.py     # Validation, stability check, processing & clip extraction
 │   ├── pet_analyzer.py        # PET & overlap calculation, dedup, classification
@@ -103,10 +104,10 @@ conflictlens/
 5. Install dependencies:
    ```powershell
    python -m pip install --upgrade pip
-   pip install -r requirements.txt
+   pip install -r requirements-local.txt
    ```
 
-*(On Linux/macOS: `python3 -m venv .venv`, `source .venv/bin/activate`, `pip install -r requirements.txt`.)*
+*(On Linux/macOS: `python3 -m venv .venv`, `source .venv/bin/activate`, `pip install -r requirements-local.txt`.)*
 
 ## 8. How to Run
 
@@ -168,3 +169,28 @@ See [`LICENSE_NOTICES.md`](LICENSE_NOTICES.md) for detailed software licenses an
 - Optional manual homography calibration for ground-plane metric trajectories where site measurements are available.
 - Multi-zone polygon conflict regions and lane-direction movement templates.
 - Batch processing queue for multi-hour CCTV archives with configurable peak-hour sampling.
+
+## 15. Deployment
+
+For lightweight serverless deployment (e.g., Vercel):
+
+1. Install [Vercel CLI](https://vercel.com/docs/cli):
+   ```bash
+   npm i -g vercel
+   ```
+2. In this project directory, run:
+   ```bash
+   vercel
+   ```
+3. Follow the prompts to deploy.
+
+## 16. Deploy the website to Vercel
+
+1. Push the project to GitHub.
+2. Import the repository in Vercel and set the **Root Directory** to `conflictlens`.
+3. Vercel will use `vercel.json` to build `frontend/` and deploy `api/index.py`.
+4. Leave `VITE_API_BASE_URL` empty for same-origin serverless demo endpoints.
+5. For full YOLO/ByteTrack analysis, deploy `backend.main:app` on a persistent Python host and set `VITE_API_BASE_URL` to that worker URL.
+6. Set `ALLOWED_ORIGINS` on the worker to include the Vercel frontend origin.
+
+The Vercel serverless API intentionally does not run heavy video processing.
