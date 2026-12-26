@@ -1,0 +1,31 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local runtime data & outputs
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/temp/
+outputs/clips/
+outputs/reports/
+outputs/videos/
+outputs/heatmaps/
+
+# Downloaded model weights
+models/*.pt
+models/*.onnx
+*.pt
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
