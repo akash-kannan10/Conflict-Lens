@@ -44,3 +44,4 @@ dist/
 # TypeScript build metadata
 *.tsbuildinfo
 
+.vercel

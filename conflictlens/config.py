@@ -32,7 +32,12 @@ TEMP_DIR: Path = DATA_DIR / "temp"
 DB_PATH: Path = DATA_DIR / "conflictlens.db"
 
 for _d in (DATA_DIR, OUTPUTS_DIR, MODELS_DIR, CLIPS_DIR, REPORTS_DIR, VIDEOS_DIR, HEATMAPS_DIR, TEMP_DIR):
-    _d.mkdir(parents=True, exist_ok=True)
+    try:
+        _d.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        # Vercel serverless deployments are read-only outside /tmp.
+        # The lightweight API does not require local storage directories.
+        break
 
 # ---------------------------------------------------------------------------
 # Video and model configuration
