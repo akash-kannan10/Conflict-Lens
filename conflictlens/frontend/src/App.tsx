@@ -7,9 +7,13 @@ import { KpiCard } from "./components/KpiCard";
 import { Sidebar } from "./components/Sidebar";
 import type {
   AnalysisJob,
+  AuditRecommendation,
+  ComparisonResponse,
+  ConflictEvent,
   HealthResponse,
   NavPage,
   ProjectInfo,
+  SessionDetail,
   SessionSummary,
   ValidateVideoResponse,
 } from "./types";
@@ -32,6 +36,14 @@ function App() {
   const [info, setInfo] = useState<ProjectInfo | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [activeDetail, setActiveDetail] = useState<SessionDetail | null>(null);
+  const [activeEvents, setActiveEvents] = useState<ConflictEvent[]>([]);
+  const [recommendations, setRecommendations] = useState<AuditRecommendation[]>(
+    [],
+  );
+  const [comparison, setComparison] = useState<ComparisonResponse | null>(null);
+  const [comparisonBefore, setComparisonBefore] = useState("");
+  const [comparisonAfter, setComparisonAfter] = useState("");
   const [apiError, setApiError] = useState("");
   const [validation, setValidation] = useState<ValidateVideoResponse | null>(
     null,
@@ -75,6 +87,31 @@ function App() {
   useEffect(() => {
     void refresh();
   }, []);
+
+  useEffect(() => {
+    if (!activeSessionId) {
+      setActiveDetail(null);
+      setActiveEvents([]);
+      setRecommendations([]);
+      return;
+    }
+    void Promise.all([
+      api.getSession(activeSessionId),
+      api.getRecommendations(activeSessionId),
+    ])
+      .then(([detail, recs]) => {
+        setActiveDetail(detail.session);
+        setActiveEvents(detail.events);
+        setRecommendations(recs.recommendations);
+      })
+      .catch((error) =>
+        setApiError(
+          error instanceof Error
+            ? error.message
+            : "Could not load session data",
+        ),
+      );
+  }, [activeSessionId]);
 
   const activeSession =
     sessions.find((s) => s.session_id === activeSessionId) || null;
@@ -383,9 +420,339 @@ function App() {
     </div>
   );
 
-  const renderPlaceholder = (title: string, description: string) => (
-    <EmptyState title={title} description={description} />
+  const renderInvestigation = () => {
+    if (!activeSession)
+      return (
+        <EmptyState
+          title="No active session"
+          description="Run an analysis or select a saved session first."
+        />
+      );
+    if (activeEvents.length === 0)
+      return (
+        <EmptyState
+          title="No conflict candidates detected"
+          description="The selected session contains no conflict candidates for the configured zone and PET threshold."
+        />
+      );
+    return (
+      <div className="space-y-4">
+        <div className="overflow-x-auto rounded-xl border border-navy-600 bg-navy-800">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-navy-900 text-slate-400">
+              <tr>
+                <th className="px-3 py-3">Pair</th>
+                <th className="px-3 py-3">Type</th>
+                <th className="px-3 py-3">PET / overlap</th>
+                <th className="px-3 py-3">Confidence</th>
+                <th className="px-3 py-3">Review</th>
+                <th className="px-3 py-3">Clip</th>
+              </tr>
+            </thead>
+            <tbody>
+              {activeEvents.map((event) => (
+                <tr
+                  key={event.event_id}
+                  className="border-t border-navy-600 align-top"
+                >
+                  <td className="px-3 py-3">
+                    <span className="font-semibold text-slate-100">
+                      {event.pair_category}
+                    </span>
+                    <div className="text-slate-500">
+                      {event.class_first} / {event.class_second}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-slate-300">
+                    <div>{event.event_type}</div>
+                    <div className="text-slate-500">{event.movement_type}</div>
+                  </td>
+                  <td className="px-3 py-3 text-slate-300">
+                    {event.is_overlap
+                      ? `${event.overlap_duration_sec.toFixed(2)} s overlap`
+                      : `${event.pet_seconds?.toFixed(2) ?? "—"} s PET`}
+                  </td>
+                  <td className="px-3 py-3 text-slate-300">
+                    {Math.round(event.min_confidence * 100)}%
+                  </td>
+                  <td className="px-3 py-3">
+                    <select
+                      value={event.review_status}
+                      onChange={async (e) => {
+                        await api.updateEventReview(
+                          event.event_id,
+                          e.target.value,
+                          event.review_notes,
+                        );
+                        if (activeSessionId) {
+                          const detail = await api.getSession(activeSessionId);
+                          setActiveEvents(detail.events);
+                        }
+                      }}
+                      className="rounded border border-navy-600 bg-navy-900 px-2 py-1 text-slate-100"
+                    >
+                      <option>Needs Review</option>
+                      <option>Confirmed</option>
+                      <option>Rejected</option>
+                    </select>
+                  </td>
+                  <td className="px-3 py-3">
+                    {event.clip_path ? (
+                      <a
+                        href={api.eventClipUrl(event.event_id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sky-400 hover:text-sky-300"
+                      >
+                        Open
+                      </a>
+                    ) : (
+                      <span className="text-slate-500">Not available</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  const renderHeatmaps = () => {
+    if (!activeSessionId)
+      return (
+        <EmptyState
+          title="No active session"
+          description="Select a completed analysis session to view heatmaps."
+        />
+      );
+    return (
+      <div className="grid xl:grid-cols-2 gap-4">
+        {[
+          ["traffic_all", "Traffic-density heatmap"],
+          ["conflict_all", "Conflict-candidate heatmap"],
+        ].map(([kind, title]) => (
+          <div
+            key={kind}
+            className="rounded-xl border border-navy-600 bg-navy-800 p-4"
+          >
+            <h2 className="mb-3 font-semibold">{title}</h2>
+            <img
+              src={api.heatmapUrl(activeSessionId, kind)}
+              alt={title}
+              className="w-full rounded-lg border border-navy-600 bg-navy-900"
+            />
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderRecommendations = () =>
+    recommendations.length ? (
+      <div className="grid lg:grid-cols-2 gap-4">
+        {recommendations.map((rec) => (
+          <div
+            key={rec.rule_id}
+            className="rounded-xl border border-navy-600 bg-navy-800 p-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">{rec.category}</h2>
+              <span className="text-xs text-amber-300">{rec.priority}</span>
+            </div>
+            <p className="mt-2 text-sm text-slate-300">{rec.trigger_summary}</p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-300">
+              {rec.audit_checks.map((check) => (
+                <li key={check}>{check}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <EmptyState
+        title="No recommendations"
+        description="No deterministic audit triggers were generated for this session."
+      />
+    );
+
+  const runComparison = async () => {
+    if (
+      !comparisonBefore ||
+      !comparisonAfter ||
+      comparisonBefore === comparisonAfter
+    )
+      return;
+    try {
+      setComparison(
+        await api.compareSessions(comparisonBefore, comparisonAfter),
+      );
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Comparison failed");
+    }
+  };
+
+  const renderComparison = () => (
+    <div className="space-y-4">
+      <div className="grid md:grid-cols-2 gap-3 rounded-xl border border-navy-600 bg-navy-800 p-4">
+        <select
+          value={comparisonBefore}
+          onChange={(e) => setComparisonBefore(e.target.value)}
+          className="rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-slate-100"
+        >
+          <option value="">Before session</option>
+          {sessions.map((s) => (
+            <option key={s.session_id} value={s.session_id}>
+              {s.session_name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={comparisonAfter}
+          onChange={(e) => setComparisonAfter(e.target.value)}
+          className="rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-slate-100"
+        >
+          <option value="">After session</option>
+          {sessions.map((s) => (
+            <option key={s.session_id} value={s.session_id}>
+              {s.session_name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => void runComparison()}
+          className="md:col-span-2 rounded-lg bg-blue-600 px-4 py-2 font-semibold"
+        >
+          Compare sessions
+        </button>
+      </div>
+      {comparison && (
+        <div className="space-y-4">
+          <Banner kind="info">{comparison.disclaimer}</Banner>
+          {comparison.warnings.length > 0 && (
+            <Banner kind="warn">{comparison.warnings.join(" • ")}</Banner>
+          )}
+          <div className="overflow-x-auto rounded-xl border border-navy-600">
+            <table className="w-full text-sm">
+              <thead className="bg-navy-900 text-slate-400">
+                <tr>
+                  <th className="px-3 py-3 text-left">Metric</th>
+                  <th className="px-3 py-3 text-right">Before</th>
+                  <th className="px-3 py-3 text-right">After</th>
+                  <th className="px-3 py-3 text-right">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {comparison.metrics.map((metric) => (
+                  <tr key={metric.metric} className="border-t border-navy-600">
+                    <td className="px-3 py-3">{metric.metric}</td>
+                    <td className="px-3 py-3 text-right">
+                      {metric.before ?? "—"}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      {metric.after ?? "—"}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      {metric.pct_change == null
+                        ? "—"
+                        : `${metric.pct_change.toFixed(1)}%`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
   );
+
+  const renderReports = () => {
+    if (!activeSession)
+      return (
+        <EmptyState
+          title="No reports available"
+          description="Completed sessions and generated reports appear here."
+        />
+      );
+    const generate = async (
+      type: "pdf" | "events_csv" | "stats_csv" | "json",
+    ) => {
+      try {
+        const result = await api.generateReport(activeSession.session_id, type);
+        window.open(
+          api.reportDownloadUrl(activeSession.session_id, type),
+          "_blank",
+          "noopener,noreferrer",
+        );
+        await refresh();
+      } catch (error) {
+        setApiError(
+          error instanceof Error ? error.message : "Report generation failed",
+        );
+      }
+    };
+    return (
+      <div className="space-y-4">
+        <div className="rounded-xl border border-navy-600 bg-navy-800 p-5">
+          <h2 className="font-semibold">{activeSession.session_name}</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Generated outputs for the active session.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            onClick={() => void generate("pdf")}
+            className="rounded-xl border border-navy-600 bg-navy-800 p-4 text-left hover:border-blue-500"
+          >
+            <span className="font-semibold">PDF Report</span>
+            <p className="mt-1 text-xs text-slate-400">
+              Charts, findings, and limitations
+            </p>
+          </button>
+          <button
+            onClick={() => void generate("events_csv")}
+            className="rounded-xl border border-navy-600 bg-navy-800 p-4 text-left hover:border-blue-500"
+          >
+            <span className="font-semibold">Events CSV</span>
+            <p className="mt-1 text-xs text-slate-400">
+              One row per conflict candidate
+            </p>
+          </button>
+          <button
+            onClick={() => void generate("stats_csv")}
+            className="rounded-xl border border-navy-600 bg-navy-800 p-4 text-left hover:border-blue-500"
+          >
+            <span className="font-semibold">Statistics CSV</span>
+            <p className="mt-1 text-xs text-slate-400">
+              Exposure and road-user totals
+            </p>
+          </button>
+          <button
+            onClick={() => void generate("json")}
+            className="rounded-xl border border-navy-600 bg-navy-800 p-4 text-left hover:border-blue-500"
+          >
+            <span className="font-semibold">JSON Summary</span>
+            <p className="mt-1 text-xs text-slate-400">
+              Full structured session summary
+            </p>
+          </button>
+        </div>
+        {activeDetail?.annotated_video_path && (
+          <a
+            href={api.annotatedVideoUrl(activeSession.session_id)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block rounded-lg border border-navy-600 px-4 py-2 text-sky-300"
+          >
+            Open annotated video
+          </a>
+        )}
+      </div>
+    );
+  };
 
   let content: React.ReactNode;
   switch (page) {
@@ -396,44 +763,19 @@ function App() {
       content = renderAnalyze();
       break;
     case "investigation":
-      content = renderPlaceholder(
-        "No investigation selected",
-        "Select an analysis session with detected conflict candidates to review events.",
-      );
+      content = renderInvestigation();
       break;
     case "heatmaps":
-      content = renderPlaceholder(
-        "Heatmap unavailable",
-        "Heatmaps are generated from a completed worker analysis.",
-      );
+      content = renderHeatmaps();
       break;
     case "recommendations":
-      content = renderPlaceholder(
-        "No recommendations yet",
-        "Complete an analysis to generate deterministic, human-reviewed safety audit checks.",
-      );
+      content = renderRecommendations();
       break;
     case "comparison":
-      content = renderPlaceholder(
-        "Comparison requires two sessions",
-        "Save before-and-after analysis sessions on the worker to compare them.",
-      );
+      content = renderComparison();
       break;
     case "reports":
-      content = activeSession ? (
-        <div className="rounded-xl border border-navy-600 bg-navy-800 p-5">
-          <h2 className="font-semibold">{activeSession.session_name}</h2>
-          <p className="text-sm text-slate-400 mt-2">
-            PDF, CSV, and JSON exports are available through the persistent
-            worker API.
-          </p>
-        </div>
-      ) : (
-        renderPlaceholder(
-          "No reports available",
-          "Completed sessions and generated reports appear here.",
-        )
-      );
+      content = renderReports();
       break;
     case "about":
       content = (
