@@ -6,6 +6,7 @@ import { EmptyState } from "./components/EmptyState";
 import { KpiCard } from "./components/KpiCard";
 import { Sidebar } from "./components/Sidebar";
 import type {
+  AnalysisJob,
   HealthResponse,
   NavPage,
   ProjectInfo,
@@ -36,6 +37,18 @@ function App() {
     null,
   );
   const [uploading, setUploading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [sessionName, setSessionName] = useState("");
+  const [zone, setZone] = useState({
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 100,
+  });
+  const [confidence, setConfidence] = useState(0.5);
+  const [frameSkip, setFrameSkip] = useState(1);
+  const [starting, setStarting] = useState(false);
+  const [analysisJob, setAnalysisJob] = useState<AnalysisJob | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const refresh = async () => {
@@ -69,14 +82,77 @@ function App() {
   const validateFile = async (file: File) => {
     setUploading(true);
     setValidation(null);
+    setSelectedFile(file);
     try {
-      setValidation(await api.validateVideo(file));
+      const result = await api.validateVideo(file);
+      setValidation(result);
+      setZone(result.default_zone);
+      setSessionName(
+        file.name.replace(/\.[^.]+$/, "") || "Intersection Analysis",
+      );
     } catch (error) {
+      setSelectedFile(null);
       setApiError(
         error instanceof Error ? error.message : "Video validation failed",
       );
     } finally {
       setUploading(false);
+    }
+  };
+
+  const startAnalysis = async () => {
+    if (!selectedFile || !validation || !zone.width || !zone.height) return;
+    setStarting(true);
+    setAnalysisJob(null);
+    setApiError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", selectedFile);
+      fd.append("session_name", sessionName);
+      fd.append("zone_x", String(zone.x));
+      fd.append("zone_y", String(zone.y));
+      fd.append("zone_width", String(zone.width));
+      fd.append("zone_height", String(zone.height));
+      fd.append("confidence", String(confidence));
+      fd.append("imgsz", "640");
+      fd.append("frame_skip", String(frameSkip));
+      fd.append("max_duration_sec", "600");
+      fd.append("pet_threshold_sec", "3");
+      fd.append("include_same_category", "false");
+      fd.append("save_annotated_video", "true");
+      fd.append("extract_clips", "true");
+      fd.append("delete_temp_after", "false");
+
+      const job = await api.startAnalysisJob(fd);
+      setAnalysisJob(job);
+
+      const poll = window.setInterval(async () => {
+        try {
+          const updated = await api.getJob(job.job_id);
+          setAnalysisJob(updated);
+          if (updated.status === "completed" || updated.status === "failed") {
+            window.clearInterval(poll);
+            setStarting(false);
+            if (updated.status === "completed") {
+              await refresh();
+              if (updated.session_id) setActiveSessionId(updated.session_id);
+            }
+          }
+        } catch (error) {
+          window.clearInterval(poll);
+          setStarting(false);
+          setApiError(
+            error instanceof Error
+              ? error.message
+              : "Could not track analysis progress",
+          );
+        }
+      }, 1500);
+    } catch (error) {
+      setStarting(false);
+      setApiError(
+        error instanceof Error ? error.message : "Could not start analysis",
+      );
     }
   };
 
@@ -192,8 +268,8 @@ function App() {
               className="w-full rounded-xl border border-navy-600"
             />
           )}
-          <div className="rounded-xl border border-navy-600 bg-navy-800 p-5 space-y-2 text-sm">
-            <h2 className="font-semibold text-base mb-3">Video validated</h2>
+          <div className="rounded-xl border border-navy-600 bg-navy-800 p-5 space-y-3 text-sm">
+            <h2 className="font-semibold text-base">Video validated</h2>
             <p>
               <span className="text-slate-400">Resolution:</span>{" "}
               {validation.metadata.width} × {validation.metadata.height}
@@ -210,6 +286,97 @@ function App() {
               <span className="text-slate-400">Camera check:</span>{" "}
               {validation.stability.status}
             </p>
+
+            <label className="block pt-2">
+              <span className="block text-xs text-slate-400 mb-1">
+                Session name
+              </span>
+              <input
+                value={sessionName}
+                onChange={(e) => setSessionName(e.target.value)}
+                className="w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-slate-100"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              {(["x", "y", "width", "height"] as const).map((key) => (
+                <label key={key} className="block">
+                  <span className="block text-xs text-slate-400 mb-1 capitalize">
+                    Zone {key}
+                  </span>
+                  <input
+                    type="number"
+                    value={zone[key]}
+                    min={0}
+                    onChange={(e) =>
+                      setZone((v) => ({ ...v, [key]: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-slate-100"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="block text-xs text-slate-400 mb-1">
+                  Confidence
+                </span>
+                <input
+                  type="number"
+                  value={confidence}
+                  min={0.05}
+                  max={0.95}
+                  step={0.05}
+                  onChange={(e) => setConfidence(Number(e.target.value))}
+                  className="w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-slate-100"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-xs text-slate-400 mb-1">
+                  Frame skip
+                </span>
+                <input
+                  type="number"
+                  value={frameSkip}
+                  min={1}
+                  max={10}
+                  onChange={(e) => setFrameSkip(Number(e.target.value))}
+                  className="w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-slate-100"
+                />
+              </label>
+            </div>
+
+            {analysisJob && (
+              <div className="rounded-lg border border-navy-600 bg-navy-900 p-3">
+                <div className="flex justify-between text-xs">
+                  <span>{analysisJob.message}</span>
+                  <span>{Math.round(analysisJob.progress * 100)}%</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-navy-700">
+                  <div
+                    className="h-full bg-blue-500 transition-all"
+                    style={{
+                      width: `${Math.round(analysisJob.progress * 100)}%`,
+                    }}
+                  />
+                </div>
+                {analysisJob.status === "failed" && (
+                  <p className="mt-2 text-red-300">
+                    {analysisJob.error || "Analysis failed"}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={starting || !validation}
+              onClick={() => void startAnalysis()}
+              className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-semibold"
+            >
+              {starting ? "Analyzing video…" : "Run ConflictLens analysis"}
+            </button>
           </div>
         </div>
       )}
