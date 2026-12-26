@@ -90,14 +90,23 @@ class RoadUserDetector:
                 resolved_path = str(local_path) if local_path.exists() else candidate
 
                 raw_names: Dict[int, str] = {int(k): str(v).lower() for k, v in getattr(model, "names", {}).items()}
+                indian_and_fallback_names = {
+                    "person", "bicycle", "cycle", "motorcycle", "bike", "car", "vehicle",
+                    "bus", "truck", "lorry", "auto_rickshaw", "autorickshaw", "auto",
+                    "tempo", "pedestrian",
+                }
                 supported = {
                     cid: cname
                     for cid, cname in raw_names.items()
-                    if cid in COCO_ROAD_USER_CLASSES and cname == COCO_ROAD_USER_CLASSES[cid]
+                    if (cid in COCO_ROAD_USER_CLASSES and cname == COCO_ROAD_USER_CLASSES[cid])
+                    or cname in indian_and_fallback_names
                 }
                 if not supported:
                     # Fallback to matching by class name if ordering differs
-                    valid_names = set(COCO_ROAD_USER_CLASSES.values())
+                    valid_names = set(COCO_ROAD_USER_CLASSES.values()) | {
+                        "cycle", "bike", "vehicle", "lorry", "auto_rickshaw",
+                        "autorickshaw", "auto", "tempo", "pedestrian",
+                    }
                     supported = {cid: cname for cid, cname in raw_names.items() if cname in valid_names}
 
                 fallback_used = idx > 0

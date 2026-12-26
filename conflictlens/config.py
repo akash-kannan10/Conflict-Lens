@@ -83,29 +83,31 @@ COCO_ROAD_USER_CLASSES: Dict[int, str] = {
 CLASS_DISPLAY_NAMES: Dict[str, str] = {
     "person": "Pedestrian",
     "bicycle": "Bicycle",
-    "car": "Car",
+    "cycle": "Cycle",
     "motorcycle": "Motorcycle",
+    "bike": "Bike / Motorcycle",
+    "car": "Car",
     "bus": "Bus",
     "truck": "Truck",
-    "bird": "Bird",
-    "cat": "Cat",
-    "dog": "Dog",
-    "horse": "Horse",
-    "sheep": "Sheep",
-    "cow": "Cow",
-    "elephant": "Elephant",
-    "bear": "Bear",
-    "zebra": "Zebra",
-    "giraffe": "Giraffe",
+    "vehicle": "Vehicle",
+    "auto_rickshaw": "Auto-Rickshaw",
+    "tempo": "Tempo",
+    "lorry": "Lorry",
 }
 
 PEDESTRIAN_CLASSES: Set[str] = {"person"}
-TWO_WHEELER_CLASSES: Set[str] = {"motorcycle", "bicycle"}
-MOTORCYCLE_CLASSES: Set[str] = {"motorcycle"}
-BICYCLE_CLASSES: Set[str] = {"bicycle"}
-VEHICLE_CLASSES: Set[str] = {"car", "bus", "truck", "motorcycle", "bicycle"}
-MOTOR_VEHICLE_CLASSES: Set[str] = {"car", "bus", "truck", "motorcycle"}
-HEAVY_VEHICLE_CLASSES: Set[str] = {"bus", "truck"}
+TWO_WHEELER_CLASSES: Set[str] = {"motorcycle", "bicycle", "bike", "cycle"}
+MOTORCYCLE_CLASSES: Set[str] = {"motorcycle", "bike"}
+BICYCLE_CLASSES: Set[str] = {"bicycle", "cycle"}
+VEHICLE_CLASSES: Set[str] = {
+    "car", "bus", "truck", "lorry", "motorcycle", "bicycle", "bike", "cycle", "vehicle",
+    "auto_rickshaw", "tempo",
+}
+MOTOR_VEHICLE_CLASSES: Set[str] = {
+    "car", "bus", "truck", "lorry", "motorcycle", "bike", "vehicle",
+    "auto_rickshaw", "tempo",
+}
+HEAVY_VEHICLE_CLASSES: Set[str] = {"bus", "truck", "lorry", "tempo"}
 ANIMAL_CLASSES: Set[str] = {
     "bird",
     "cat",
@@ -127,6 +129,10 @@ CLASS_COLORS_BGR: Dict[str, Tuple[int, int, int]] = {
     "car": (245, 165, 66),         # restrained blue
     "bus": (220, 120, 200),        # muted purple
     "truck": (190, 145, 70),       # steel blue
+    "lorry": (190, 145, 70),
+    "vehicle": (220, 190, 100),
+    "auto_rickshaw": (60, 200, 210),
+    "tempo": (80, 170, 220),
 }
 DEFAULT_ANIMAL_COLOR_BGR: Tuple[int, int, int] = (80, 200, 210)
 

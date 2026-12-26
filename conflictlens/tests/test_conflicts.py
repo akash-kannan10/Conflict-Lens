@@ -25,6 +25,13 @@ def test_pair_classification_canonical_names() -> None:
     assert classify_road_user_pair("truck", "motorcycle") == "Motorcycle–Truck"
 
 
+def test_indian_mixed_traffic_pair_names() -> None:
+    assert classify_road_user_pair("person", "vehicle") == "Pedestrian–Vehicle"
+    assert classify_road_user_pair("bike", "car") == "Bike / Motorcycle–Car"
+    assert classify_road_user_pair("cycle", "lorry") == "Cycle–Lorry"
+    assert classify_road_user_pair("auto_rickshaw", "person") == "Pedestrian–Auto-Rickshaw"
+
+
 def test_conflict_zone_validation_clamps_bounds() -> None:
     z = ConflictZone(x=-50, y=300, width=900, height=500)
     clamped = z.validate_and_clamp(640, 360)

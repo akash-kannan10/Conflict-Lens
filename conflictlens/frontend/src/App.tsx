@@ -66,7 +66,7 @@ function App() {
     width: 100,
     height: 100,
   });
-  const [confidence, setConfidence] = useState(0.5);
+  const [confidence, setConfidence] = useState(0.3);
   const [frameSkip, setFrameSkip] = useState(1);
   const [starting, setStarting] = useState(false);
   const [analysisJob, setAnalysisJob] = useState<AnalysisJob | null>(null);
@@ -1134,9 +1134,11 @@ function App() {
                 spatial reference.
               </p>
               <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                Pedestrians, bicycles, motorcycles, cars, buses, trucks, and
-                selected animals may be detected. Auto-rickshaws, e-rickshaws,
-                tractors, and handcarts may be missing or misclassified.
+                Pedestrians, cycles, bikes/motorcycles, cars, buses,
+                lorries/trucks, tempos, auto-rickshaws/autos, and selected
+                animals may be detected. When a vehicle cannot be identified
+                confidently, it is displayed as a generic Vehicle instead of a
+                false specific label.
               </p>
             </section>
             <section className="rounded-xl border border-navy-600 bg-navy-800 p-5">
