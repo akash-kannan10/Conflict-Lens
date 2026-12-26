@@ -1,7 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BarChart3, Database, ExternalLink, Upload, Video } from "lucide-react";
+import {
+  BarChart3,
+  Database,
+  ExternalLink,
+  Trash2,
+  Upload,
+  Video,
+} from "lucide-react";
 import { api } from "./api";
 import { Banner } from "./components/Banner";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { EmptyState } from "./components/EmptyState";
 import { KpiCard } from "./components/KpiCard";
 import { Sidebar } from "./components/Sidebar";
@@ -44,6 +52,7 @@ function App() {
   const [comparison, setComparison] = useState<ComparisonResponse | null>(null);
   const [comparisonBefore, setComparisonBefore] = useState("");
   const [comparisonAfter, setComparisonAfter] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [apiError, setApiError] = useState("");
   const [validation, setValidation] = useState<ValidateVideoResponse | null>(
     null,
@@ -74,9 +83,12 @@ function App() {
       setHealth(h);
       setInfo(i);
       setSessions(s.sessions || []);
-      setActiveSessionId(
-        (current) => current || s.sessions?.[0]?.session_id || null,
-      );
+      setActiveSessionId((current) => {
+        const valid = s.sessions?.some(
+          (session) => session.session_id === current,
+        );
+        return valid ? current : s.sessions?.[0]?.session_id || null;
+      });
     } catch (error) {
       setApiError(
         error instanceof Error ? error.message : "Unable to reach the API",
@@ -779,11 +791,21 @@ function App() {
     };
     return (
       <div className="space-y-4">
-        <div className="rounded-xl border border-navy-600 bg-navy-800 p-5">
-          <h2 className="font-semibold">{activeSession.session_name}</h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Generated outputs for the active session.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-navy-600 bg-navy-800 p-5">
+          <div>
+            <h2 className="font-semibold">{activeSession.session_name}</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Generated outputs and uploaded video files for the active session.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteDialogOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-500/50 bg-red-500/10 px-3.5 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/20"
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete analysis
+          </button>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <button
@@ -852,7 +874,9 @@ function App() {
             <KpiCard
               label="Conflict Candidates"
               value={
-                activeSession.stats?.conflict_candidates || activeEvents.length || 0
+                activeSession.stats?.conflict_candidates ||
+                activeEvents.length ||
+                0
               }
               subtext="Potential interactions"
               tone="red"
@@ -898,27 +922,24 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {Object.entries(activeSession.stats?.unique_by_class || {}).map(
-                      ([name, count]) => (
-                        <tr
-                          key={name}
-                          className="border-t border-navy-600"
-                        >
-                          <td className="py-2">{name}</td>
-                          <td className="py-2 text-right font-semibold">
-                            {String(count)}
-                          </td>
-                          <td className="py-2 text-right">
-                            {String(
-                              activeSession.exposure?.passages_by_class?.[name] ||
-                                0,
-                            )}
-                          </td>
-                        </tr>
-                      ),
-                    )}
-                    {Object.keys(activeSession.stats?.unique_by_class || {}).length ===
-                      0 && (
+                    {Object.entries(
+                      activeSession.stats?.unique_by_class || {},
+                    ).map(([name, count]) => (
+                      <tr key={name} className="border-t border-navy-600">
+                        <td className="py-2">{name}</td>
+                        <td className="py-2 text-right font-semibold">
+                          {String(count)}
+                        </td>
+                        <td className="py-2 text-right">
+                          {String(
+                            activeSession.exposure?.passages_by_class?.[name] ||
+                              0,
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {Object.keys(activeSession.stats?.unique_by_class || {})
+                      .length === 0 && (
                       <tr>
                         <td
                           colSpan={3}
@@ -946,7 +967,10 @@ function App() {
                       "Non-overlap Events",
                       activeSession.pet_summary?.non_overlap_count,
                     ],
-                    ["Overlap Events", activeSession.pet_summary?.overlap_count],
+                    [
+                      "Overlap Events",
+                      activeSession.pet_summary?.overlap_count,
+                    ],
                     ["Confidence", activeSession.config?.confidence],
                     ["Frame Skip", activeSession.config?.frame_skip],
                   ] as const
@@ -989,32 +1013,30 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {activeEvents
-                      .slice(0, 100)
-                      .map((event) => (
-                        <tr
-                          key={event.event_id}
-                          className="border-t border-navy-600"
-                        >
-                          <td className="py-2">{event.pair_category}</td>
-                          <td className="py-2 text-slate-300">
-                            {event.movement_type}
-                          </td>
-                          <td className="py-2 text-right">
-                            {event.is_overlap
-                              ? `${event.overlap_duration_sec.toFixed(2)} s`
-                              : event.pet_seconds == null
+                    {activeEvents.slice(0, 100).map((event) => (
+                      <tr
+                        key={event.event_id}
+                        className="border-t border-navy-600"
+                      >
+                        <td className="py-2">{event.pair_category}</td>
+                        <td className="py-2 text-slate-300">
+                          {event.movement_type}
+                        </td>
+                        <td className="py-2 text-right">
+                          {event.is_overlap
+                            ? `${event.overlap_duration_sec.toFixed(2)} s`
+                            : event.pet_seconds == null
                               ? "—"
                               : `${event.pet_seconds.toFixed(2)} s`}
-                          </td>
-                          <td className="py-2 text-right">
-                            {Math.round(event.min_confidence * 100)}%
-                          </td>
-                          <td className="py-2 text-right">
-                            {event.review_status}
-                          </td>
-                        </tr>
-                      ))}
+                        </td>
+                        <td className="py-2 text-right">
+                          {Math.round(event.min_confidence * 100)}%
+                        </td>
+                        <td className="py-2 text-right">
+                          {event.review_status}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -1029,6 +1051,33 @@ function App() {
       </div>
     );
   };
+
+  const deleteActiveSession = async () => {
+    if (!activeSessionId) return;
+    try {
+      await api.deleteSession(activeSessionId, true);
+      setDeleteDialogOpen(false);
+      await refresh();
+    } catch (error) {
+      setDeleteDialogOpen(false);
+      setApiError(
+        error instanceof Error
+          ? error.message
+          : "Could not delete the analyzed session",
+      );
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        setDeleteDialogOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   let content: React.ReactNode;
   switch (page) {
@@ -1200,36 +1249,46 @@ function App() {
   }
 
   return (
-    <div className="flex min-h-screen bg-navy-900 text-slate-100">
-      <Sidebar
-        page={page}
-        onSelectPage={setPage}
-        sessions={sessions}
-        activeSessionId={activeSessionId}
-        onSelectSession={setActiveSessionId}
-        health={health}
-        mobileOpen={mobileOpen}
-        onToggleMobile={() => setMobileOpen((v) => !v)}
+    <>
+      <div className="flex min-h-screen bg-navy-900 text-slate-100">
+        <Sidebar
+          page={page}
+          onSelectPage={setPage}
+          sessions={sessions}
+          activeSessionId={activeSessionId}
+          onSelectSession={setActiveSessionId}
+          health={health}
+          mobileOpen={mobileOpen}
+          onToggleMobile={() => setMobileOpen((v) => !v)}
+        />
+        <main className="min-w-0 flex-1 px-4 pb-8 pt-16 lg:px-8 lg:pt-7">
+          <header className="mb-5 flex items-end justify-between gap-4">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-sky-400">
+                ConflictLens
+              </div>
+              <h1 className="mt-1 text-2xl font-bold text-slate-100">
+                {PAGE_TITLES[page]}
+              </h1>
+            </div>
+            {info && (
+              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
+                <Video className="w-4 h-4" />v{info.version}
+              </div>
+            )}
+          </header>
+          {content}
+        </main>
+      </div>
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        title="Delete analysis and videos?"
+        message="This permanently deletes the session database record, annotated video, original uploaded video, preview frame, event clips, and generated reports. This action cannot be undone."
+        confirmLabel="Delete permanently"
+        onConfirm={() => void deleteActiveSession()}
+        onCancel={() => setDeleteDialogOpen(false)}
       />
-      <main className="min-w-0 flex-1 px-4 pb-8 pt-16 lg:px-8 lg:pt-7">
-        <header className="mb-5 flex items-end justify-between gap-4">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-sky-400">
-              ConflictLens
-            </div>
-            <h1 className="mt-1 text-2xl font-bold text-slate-100">
-              {PAGE_TITLES[page]}
-            </h1>
-          </div>
-          {info && (
-            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
-              <Video className="w-4 h-4" />v{info.version}
-            </div>
-          )}
-        </header>
-        {content}
-      </main>
-    </div>
+    </>
   );
 }
 
